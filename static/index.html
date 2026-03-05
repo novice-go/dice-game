@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🎲 三骰子游戏</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: radial-gradient(ellipse at top, #1a0a2e 0%, #0d0d0d 100%);
+      color: #f0e6d3;
+      font-family: 'Segoe UI', 'PingFang SC', sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px 48px;
+    }
+
+    h1 {
+      font-size: 2rem;
+      letter-spacing: 4px;
+      color: #ffd700;
+      text-shadow: 0 0 20px #ffd70088;
+      margin-bottom: 6px;
+    }
+    .subtitle { color: #aaa; font-size: .85rem; margin-bottom: 28px; }
+
+    /* ── 登录 ── */
+    #login-section {
+      background: #1e1230;
+      border: 1px solid #3a2560;
+      border-radius: 16px;
+      padding: 36px 40px;
+      width: 340px;
+      text-align: center;
+    }
+    #login-section h2 { color: #ffd700; margin-bottom: 20px; font-size: 1.2rem; }
+    #login-section input {
+      width: 100%; padding: 12px 16px;
+      background: #2a1a4a; border: 1px solid #5a3a8a;
+      border-radius: 8px; color: #fff; font-size: 1rem;
+      outline: none; margin-bottom: 14px;
+    }
+    #login-section input:focus { border-color: #ffd700; }
+
+    /* ── 主游戏区 ── */
+    #game-section { width: 100%; max-width: 760px; display: none; }
+
+    /* 顶部信息栏 */
+    .info-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      background: #1e1230; border: 1px solid #3a2560;
+      border-radius: 12px; padding: 14px 24px; margin-bottom: 20px;
+    }
+    .info-bar .player-name { font-size: 1.1rem; color: #ffd700; }
+    .info-bar .balance-label { font-size: .8rem; color: #aaa; }
+    .info-bar .balance-val {
+      font-size: 1.6rem; font-weight: 700; color: #00e676;
+      text-shadow: 0 0 10px #00e67666;
+    }
+
+    /* 规则说明 */
+    .rules {
+      background: #12082a; border: 1px solid #2a1850;
+      border-radius: 10px; padding: 12px 18px;
+      font-size: .8rem; color: #bbb; margin-bottom: 20px;
+      line-height: 1.8;
+    }
+    .rules span { color: #ffd700; }
+
+    /* ── 下注区 ── */
+    .bet-section {
+      background: #1e1230; border: 1px solid #3a2560;
+      border-radius: 16px; padding: 24px; margin-bottom: 20px;
+    }
+    .bet-section h3 { color: #ffd700; margin-bottom: 18px; font-size: 1rem; letter-spacing: 2px; }
+
+    /* 大小下注 */
+    .big-small-row { display: flex; gap: 12px; margin-bottom: 18px; }
+    .bs-card {
+      flex: 1; border-radius: 12px; padding: 16px;
+      cursor: pointer; border: 2px solid transparent;
+      transition: all .2s; text-align: center; user-select: none;
+    }
+    .bs-card.big-card { background: #2a0a0a; }
+    .bs-card.small-card { background: #0a1a2a; }
+    .bs-card:hover { filter: brightness(1.3); }
+    .bs-card.selected.big-card { border-color: #ff5252; box-shadow: 0 0 16px #ff525244; }
+    .bs-card.selected.small-card { border-color: #448aff; box-shadow: 0 0 16px #448aff44; }
+    .bs-card .bs-icon { font-size: 2rem; }
+    .bs-card .bs-title { font-size: 1rem; font-weight: 700; margin: 4px 0 2px; }
+    .big-card .bs-title { color: #ff5252; }
+    .small-card .bs-title { color: #448aff; }
+    .bs-card .bs-desc { font-size: .75rem; color: #888; }
+
+    /* 数字下注 */
+    .number-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+    .num-btn {
+      width: 52px; height: 52px; border-radius: 50%;
+      background: #2a1a4a; border: 2px solid #4a2a7a;
+      color: #ccc; font-size: 1.3rem; font-weight: 700;
+      cursor: pointer; transition: all .2s; user-select: none;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .num-btn:hover { border-color: #ffd700; color: #ffd700; }
+    .num-btn.selected { background: #4a2a00; border-color: #ffd700; color: #ffd700; box-shadow: 0 0 12px #ffd70066; }
+
+    /* 当前下注列表 */
+    .bet-list { margin-bottom: 18px; min-height: 36px; }
+    .bet-tag {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: #2a1a4a; border: 1px solid #5a3a8a;
+      border-radius: 20px; padding: 5px 12px;
+      font-size: .85rem; margin: 4px 4px 4px 0; color: #ddd;
+    }
+    .bet-tag .remove-btn {
+      cursor: pointer; color: #ff5252; font-size: .9rem;
+      line-height: 1; padding: 0 2px;
+    }
+    .bet-tag .remove-btn:hover { color: #ff1744; }
+
+    /* 金额输入行 */
+    .amount-row {
+      display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    }
+    .amount-row input {
+      width: 140px; padding: 10px 14px;
+      background: #2a1a4a; border: 1px solid #5a3a8a;
+      border-radius: 8px; color: #fff; font-size: 1rem; outline: none;
+    }
+    .amount-row input:focus { border-color: #ffd700; }
+    .quick-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+    .quick-btn {
+      padding: 8px 14px; border-radius: 6px;
+      background: #2a1a4a; border: 1px solid #5a3a8a;
+      color: #ccc; font-size: .8rem; cursor: pointer; transition: all .15s;
+    }
+    .quick-btn:hover { border-color: #ffd700; color: #ffd700; }
+
+    /* ── 按钮 ── */
+    .btn {
+      padding: 13px 32px; border-radius: 10px; border: none;
+      font-size: 1rem; font-weight: 700; cursor: pointer;
+      transition: all .2s; letter-spacing: 1px;
+    }
+    .btn-add {
+      background: linear-gradient(135deg, #4a2a8a, #6a3aaa);
+      color: #fff;
+    }
+    .btn-add:hover { filter: brightness(1.2); transform: translateY(-1px); }
+    .btn-roll {
+      width: 100%; background: linear-gradient(135deg, #b8860b, #ffd700);
+      color: #1a0a00; font-size: 1.15rem; margin-top: 4px;
+    }
+    .btn-roll:hover { filter: brightness(1.1); transform: translateY(-2px); box-shadow: 0 6px 20px #ffd70044; }
+    .btn-roll:disabled { filter: grayscale(.8); cursor: not-allowed; transform: none; }
+    .btn-primary {
+      background: linear-gradient(135deg, #5a2d82, #9c27b0);
+      color: #fff; width: 100%;
+    }
+    .btn-primary:hover { filter: brightness(1.15); }
+
+    /* ── 骰子结果区 ── */
+    #result-section { display: none; }
+    .result-box {
+      background: #1e1230; border: 1px solid #3a2560;
+      border-radius: 16px; padding: 28px 24px; margin-bottom: 20px;
+    }
+    .result-box h3 { color: #ffd700; margin-bottom: 20px; text-align: center; letter-spacing: 2px; }
+
+    .dice-row {
+      display: flex; justify-content: center; gap: 20px; margin-bottom: 20px;
+    }
+    .die {
+      width: 80px; height: 80px; background: #fff;
+      border-radius: 14px; position: relative;
+      box-shadow: 0 4px 16px #0008, inset 0 1px 3px #fff4;
+      display: grid;
+    }
+    .die.rolling { animation: shake .5s ease-in-out; }
+    @keyframes shake {
+      0%,100% { transform: rotate(0deg) scale(1); }
+      15% { transform: rotate(-15deg) scale(1.1); }
+      30% { transform: rotate(12deg) scale(.95); }
+      45% { transform: rotate(-10deg) scale(1.05); }
+      60% { transform: rotate(8deg) scale(.97); }
+      75% { transform: rotate(-5deg) scale(1.02); }
+    }
+
+    /* 骰子点阵布局 */
+    .die svg { width: 100%; height: 100%; }
+    .dot { fill: #222; }
+
+    .total-badge {
+      text-align: center; font-size: 1.1rem; margin-bottom: 12px;
+    }
+    .total-badge .total-num { font-size: 2rem; font-weight: 700; color: #ffd700; }
+    .big-label { color: #ff5252; font-size: 1.4rem; font-weight: 700; text-shadow: 0 0 10px #ff525266; }
+    .small-label { color: #448aff; font-size: 1.4rem; font-weight: 700; text-shadow: 0 0 10px #448aff66; }
+    .triple-label { color: #e040fb; font-size: 1.4rem; font-weight: 700; text-shadow: 0 0 10px #e040fb66; }
+
+    /* 结算明细 */
+    .settle-list { margin-top: 16px; }
+    .settle-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 14px; border-radius: 8px; margin-bottom: 8px;
+      font-size: .9rem;
+    }
+    .settle-item.win { background: #0a2a0a; border: 1px solid #1b5e20; }
+    .settle-item.lose { background: #2a0a0a; border: 1px solid #5e1a1a; }
+    .settle-item .si-label { color: #ddd; }
+    .settle-item .si-result { font-weight: 700; }
+    .settle-item.win .si-result { color: #00e676; }
+    .settle-item.lose .si-result { color: #ff5252; }
+
+    .net-row {
+      text-align: center; padding: 14px;
+      border-radius: 10px; font-size: 1.1rem; font-weight: 700;
+      margin-top: 10px;
+    }
+    .net-row.profit { background: #0a2a0a; color: #00e676; border: 1px solid #1b5e20; }
+    .net-row.loss   { background: #2a0a0a; color: #ff5252; border: 1px solid #5e1a1a; }
+    .net-row.even   { background: #1a1a2a; color: #ccc;    border: 1px solid #333; }
+
+    /* ── 历史记录 ── */
+    .history-box {
+      background: #1e1230; border: 1px solid #3a2560;
+      border-radius: 16px; padding: 20px 24px;
+    }
+    .history-box h3 { color: #ffd700; margin-bottom: 14px; font-size: .95rem; letter-spacing: 2px; }
+    .history-list { max-height: 180px; overflow-y: auto; }
+    .history-item {
+      display: flex; justify-content: space-between;
+      padding: 7px 0; border-bottom: 1px solid #2a1a4a;
+      font-size: .82rem; color: #bbb;
+    }
+    .history-item:last-child { border-bottom: none; }
+    .history-item .hi-dice { color: #ffd700; letter-spacing: 2px; }
+    .history-item .hi-net.p { color: #00e676; }
+    .history-item .hi-net.l { color: #ff5252; }
+
+    /* ── 通用 ── */
+    .err-msg { color: #ff5252; font-size: .85rem; margin-top: 8px; min-height: 20px; }
+    hr.sep { border: none; border-top: 1px solid #2a1a4a; margin: 16px 0; }
+  </style>
+</head>
+<body>
+
+<h1>🎲 三骰子</h1>
+<p class="subtitle">押注 · 掷骰 · 赢取金币</p>
+
+<!-- 登录 -->
+<div id="login-section">
+  <h2>进入游戏</h2>
+  <input id="name-input" type="text" placeholder="输入你的名字" maxlength="20" />
+  <button class="btn btn-primary" onclick="login()">开始游戏</button>
+  <p class="err-msg" id="login-err"></p>
+</div>
+
+<!-- 主游戏 -->
+<div id="game-section">
+
+  <!-- 信息栏 -->
+  <div class="info-bar">
+    <div>
+      <div class="balance-label">玩家</div>
+      <div class="player-name" id="display-name">—</div>
+    </div>
+    <div style="text-align:right">
+      <div class="balance-label">余额</div>
+      <div class="balance-val" id="display-balance">1000</div>
+    </div>
+  </div>
+
+  <!-- 规则 -->
+  <div class="rules">
+    📌 <span>数字(1-6)</span>：出现1次 <span>×1</span>，2次 <span>×2</span>，3次(豹子) <span>×3</span>（均含返本）&nbsp;&nbsp;
+    📌 <span>买大/小</span>：总点数 11-17 为大，4-10 为小，赢 <span>×1</span>（含返本）&nbsp;&nbsp;
+    ⚠️ <span>豹子时买大买小均输</span>
+  </div>
+
+  <!-- 下注区 -->
+  <div class="bet-section">
+    <h3>💰 下注区</h3>
+
+    <!-- 大小 -->
+    <div class="big-small-row">
+      <div class="bs-card big-card" id="card-big" onclick="toggleBigSmall('big')">
+        <div class="bs-icon">🔴</div>
+        <div class="bs-title">买大</div>
+        <div class="bs-desc">总点 11-17</div>
+      </div>
+      <div class="bs-card small-card" id="card-small" onclick="toggleBigSmall('small')">
+        <div class="bs-icon">🔵</div>
+        <div class="bs-title">买小</div>
+        <div class="bs-desc">总点 4-10</div>
+      </div>
+    </div>
+
+    <!-- 数字 -->
+    <div style="margin-bottom:8px;font-size:.85rem;color:#aaa;">押指定数字</div>
+    <div class="number-row" id="num-row">
+      <div class="num-btn" id="num-1" onclick="toggleNum(1)">1</div>
+      <div class="num-btn" id="num-2" onclick="toggleNum(2)">2</div>
+      <div class="num-btn" id="num-3" onclick="toggleNum(3)">3</div>
+      <div class="num-btn" id="num-4" onclick="toggleNum(4)">4</div>
+      <div class="num-btn" id="num-5" onclick="toggleNum(5)">5</div>
+      <div class="num-btn" id="num-6" onclick="toggleNum(6)">6</div>
+    </div>
+
+    <hr class="sep" />
+
+    <!-- 金额输入 -->
+    <div style="margin-bottom:10px;font-size:.85rem;color:#aaa;">选择金额后点「加入下注」</div>
+    <div class="amount-row" style="margin-bottom:10px;">
+      <input id="amount-input" type="number" min="1" placeholder="下注金额" />
+      <div class="quick-btns">
+        <div class="quick-btn" onclick="setAmount(10)">10</div>
+        <div class="quick-btn" onclick="setAmount(50)">50</div>
+        <div class="quick-btn" onclick="setAmount(100)">100</div>
+        <div class="quick-btn" onclick="setAmount(200)">200</div>
+        <div class="quick-btn" onclick="setAmountAll()">全押</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <button class="btn btn-add" onclick="addBet()">＋ 加入下注</button>
+      <button class="btn btn-add" style="background:linear-gradient(135deg,#5a0a0a,#8a1a1a)" onclick="clearBets()">清空下注</button>
+    </div>
+    <p class="err-msg" id="bet-err"></p>
+
+    <hr class="sep" />
+
+    <!-- 当前下注列表 -->
+    <div style="font-size:.85rem;color:#aaa;margin-bottom:8px;">当前下注</div>
+    <div class="bet-list" id="bet-list"><span style="color:#555;font-size:.85rem;">暂无下注</span></div>
+
+    <button class="btn btn-roll" id="roll-btn" onclick="doRoll()">🎲 掷骰子</button>
+    <p class="err-msg" id="roll-err"></p>
+  </div>
+
+  <!-- 结果区 -->
+  <div id="result-section">
+    <div class="result-box">
+      <h3>🎯 开奖结果</h3>
+      <div class="dice-row" id="dice-row">
+        <div class="die" id="die1"></div>
+        <div class="die" id="die2"></div>
+        <div class="die" id="die3"></div>
+      </div>
+      <div class="total-badge">
+        点数之和：<span class="total-num" id="total-num">—</span>
+        &nbsp;&nbsp;
+        <span id="big-small-label">—</span>
+      </div>
+      <div class="settle-list" id="settle-list"></div>
+      <div class="net-row" id="net-row"></div>
+    </div>
+  </div>
+
+  <!-- 历史 -->
+  <div class="history-box">
+    <h3>📜 历史记录</h3>
+    <div class="history-list" id="history-list"><span style="color:#555;font-size:.82rem;">暂无记录</span></div>
+  </div>
+
+</div>
+
+<script>
+  // ─── 状态 ─────────────────────────────────────────────────────
+  let sessionId = null;
+  let balance = 0;
+  let pendingBets = [];         // [{type, number, amount}]
+  let selectedTypes = new Set(); // 'big' | 'small' | number(1-6)
+  const history = [];
+
+  // ─── 工具 ─────────────────────────────────────────────────────
+  function $(id) { return document.getElementById(id); }
+  function setErr(id, msg) { $(id).textContent = msg; }
+  function clearErr(id) { $(id).textContent = ''; }
+
+  // ─── 登录 ─────────────────────────────────────────────────────
+  $('name-input').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
+
+  async function login() {
+    const name = $('name-input').value.trim();
+    if (!name) { setErr('login-err', '请输入名字'); return; }
+    const res = await fetch('/api/player', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({name})
+    });
+    const data = await res.json();
+    if (!res.ok) { setErr('login-err', data.error); return; }
+    sessionId = data.session_id;
+    balance = data.balance;
+    $('display-name').textContent = data.name;
+    updateBalance(balance);
+    $('login-section').style.display = 'none';
+    $('game-section').style.display = 'block';
+  }
+
+  function updateBalance(val) {
+    balance = val;
+    $('display-balance').textContent = val;
+  }
+
+  // ─── 选择下注类型 ──────────────────────────────────────────────
+  function toggleBigSmall(type) {
+    const card = type === 'big' ? $('card-big') : $('card-small');
+    const other = type === 'big' ? $('card-small') : $('card-big');
+    if (selectedTypes.has(type)) {
+      selectedTypes.delete(type);
+      card.classList.remove('selected');
+    } else {
+      selectedTypes.add(type);
+      card.classList.add('selected');
+      // 不限制同时选大小（可以同时押）
+    }
+  }
+
+  function toggleNum(n) {
+    const btn = $('num-' + n);
+    if (selectedTypes.has(n)) {
+      selectedTypes.delete(n);
+      btn.classList.remove('selected');
+    } else {
+      selectedTypes.add(n);
+      btn.classList.add('selected');
+    }
+  }
+
+  // ─── 金额快捷 ─────────────────────────────────────────────────
+  function setAmount(v) { $('amount-input').value = v; }
+  function setAmountAll() { $('amount-input').value = balance > 0 ? balance : 0; }
+
+  // ─── 加入下注 ─────────────────────────────────────────────────
+  function addBet() {
+    clearErr('bet-err');
+    const amount = parseInt($('amount-input').value);
+    if (!amount || amount <= 0) { setErr('bet-err', '请输入有效下注金额'); return; }
+
+    const types = [...selectedTypes];
+    if (types.length === 0) { setErr('bet-err', '请先选择下注类型（大/小/数字）'); return; }
+
+    // 计算已有下注总额 + 本次新增
+    const existTotal = pendingBets.reduce((s, b) => s + b.amount, 0);
+    const newTotal = amount * types.length;
+    if (existTotal + newTotal > balance) {
+      setErr('bet-err', `余额不足（当前余额 ${balance}，已下注 ${existTotal}，本次需要 ${newTotal}）`);
+      return;
+    }
+
+    types.forEach(t => {
+      if (typeof t === 'number') {
+        pendingBets.push({type: 'number', number: t, amount});
+      } else {
+        pendingBets.push({type: t, number: 0, amount});
+      }
+    });
+
+    // 清除选中状态
+    selectedTypes.clear();
+    ['card-big','card-small'].forEach(id => $(id).classList.remove('selected'));
+    for (let i = 1; i <= 6; i++) $('num-'+i).classList.remove('selected');
+    $('amount-input').value = '';
+
+    renderBetList();
+  }
+
+  function removeBet(idx) {
+    pendingBets.splice(idx, 1);
+    renderBetList();
+  }
+
+  function clearBets() {
+    pendingBets = [];
+    renderBetList();
+    selectedTypes.clear();
+    ['card-big','card-small'].forEach(id => $(id).classList.remove('selected'));
+    for (let i = 1; i <= 6; i++) $('num-'+i).classList.remove('selected');
+  }
+
+  function betLabel(b) {
+    if (b.type === 'big')    return `买大 ${b.amount}金`;
+    if (b.type === 'small')  return `买小 ${b.amount}金`;
+    return `数字${b.number} ${b.amount}金`;
+  }
+
+  function renderBetList() {
+    const el = $('bet-list');
+    if (pendingBets.length === 0) {
+      el.innerHTML = '<span style="color:#555;font-size:.85rem;">暂无下注</span>';
+      return;
+    }
+    el.innerHTML = pendingBets.map((b, i) =>
+      `<span class="bet-tag">${betLabel(b)}<span class="remove-btn" onclick="removeBet(${i})">✕</span></span>`
+    ).join('');
+  }
+
+  // ─── 掷骰子 ───────────────────────────────────────────────────
+  async function doRoll() {
+    clearErr('roll-err');
+    if (pendingBets.length === 0) { setErr('roll-err', '请先加入下注'); return; }
+
+    const btn = $('roll-btn');
+    btn.disabled = true;
+    btn.textContent = '⏳ 掷骰中...';
+
+    // 骰子动画
+    ['die1','die2','die3'].forEach(id => {
+      const el = $(id);
+      el.classList.remove('rolling');
+      void el.offsetWidth; // reflow
+      el.classList.add('rolling');
+      el.innerHTML = renderDie(Math.ceil(Math.random()*6));
+    });
+
+    const res = await fetch('/api/roll', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({session_id: sessionId, bets: pendingBets})
+    });
+    const data = await res.json();
+
+    btn.disabled = false;
+    btn.textContent = '🎲 掷骰子';
+
+    if (!res.ok) { setErr('roll-err', data.error); return; }
+
+    // 等动画完成再展示结果
+    setTimeout(() => showResult(data), 520);
+
+    pendingBets = [];
+    renderBetList();
+  }
+
+  // ─── 展示结果 ─────────────────────────────────────────────────
+  function showResult(data) {
+    $('result-section').style.display = 'block';
+
+    $('die1').innerHTML = renderDie(data.d1);
+    $('die2').innerHTML = renderDie(data.d2);
+    $('die3').innerHTML = renderDie(data.d3);
+    ['die1','die2','die3'].forEach(id => $(id).classList.remove('rolling'));
+
+    $('total-num').textContent = data.total;
+
+    let labelHtml = '';
+    if (data.is_triple) {
+      labelHtml = `<span class="triple-label">🎰 豹子！全是${data.d1}</span>`;
+    } else if (data.is_big) {
+      labelHtml = '<span class="big-label">大 🔴</span>';
+    } else {
+      labelHtml = '<span class="small-label">小 🔵</span>';
+    }
+    $('big-small-label').innerHTML = labelHtml;
+
+    // 结算明细
+    const list = $('settle-list');
+    list.innerHTML = (data.results || []).map(r => {
+      const cls = r.win ? 'win' : 'lose';
+      const label = r.type === 'number' ? `数字 ${r.number}（押${r.amount}）`
+                  : r.type === 'big'    ? `买大（押${r.amount}）`
+                  :                       `买小（押${r.amount}）`;
+      const resultText = r.win
+        ? `+${r.back - r.amount} 赢！（返还${r.back}）`
+        : `- ${r.amount} ${r.msg}`;
+      return `<div class="settle-item ${cls}">
+        <span class="si-label">${label}</span>
+        <span class="si-result">${resultText}</span>
+      </div>`;
+    }).join('');
+
+    // 盈亏
+    const net = data.net_change;
+    const netEl = $('net-row');
+    if (net > 0) {
+      netEl.className = 'net-row profit';
+      netEl.textContent = `🎉 本局盈利 +${net} 金币`;
+    } else if (net < 0) {
+      netEl.className = 'net-row loss';
+      netEl.textContent = `💸 本局亏损 ${net} 金币`;
+    } else {
+      netEl.className = 'net-row even';
+      netEl.textContent = '本局持平';
+    }
+
+    updateBalance(data.balance);
+    addHistory(data);
+    $('result-section').scrollIntoView({behavior:'smooth', block:'nearest'});
+  }
+
+  // ─── 历史 ─────────────────────────────────────────────────────
+  function addHistory(data) {
+    history.unshift(data);
+    const list = $('history-list');
+    list.innerHTML = history.slice(0,20).map(d => {
+      const diceStr = `${d.d1}·${d.d2}·${d.d3}`;
+      const tag = d.is_triple ? '豹子' : d.is_big ? '大' : '小';
+      const netCls = d.net_change >= 0 ? 'p' : 'l';
+      const netStr = d.net_change >= 0 ? `+${d.net_change}` : `${d.net_change}`;
+      return `<div class="history-item">
+        <span class="hi-dice">${diceStr}</span>
+        <span>${tag} (${d.total}点)</span>
+        <span class="hi-net ${netCls}">${netStr}</span>
+      </div>`;
+    }).join('');
+  }
+
+  // ─── 骰子 SVG ─────────────────────────────────────────────────
+  const DOT_POS = {
+    1: [[50,50]],
+    2: [[25,25],[75,75]],
+    3: [[25,25],[50,50],[75,75]],
+    4: [[25,25],[75,25],[25,75],[75,75]],
+    5: [[25,25],[75,25],[50,50],[25,75],[75,75]],
+    6: [[25,25],[75,25],[25,50],[75,50],[25,75],[75,75]],
+  };
+
+  function renderDie(n) {
+    const dots = (DOT_POS[n] || []).map(([cx,cy]) =>
+      `<circle class="dot" cx="${cx}" cy="${cy}" r="9"/>`
+    ).join('');
+    return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">${dots}</svg>`;
+  }
+
+  // 初始化骰子显示
+  ['die1','die2','die3'].forEach(id => { $(id).innerHTML = renderDie(6); });
+</script>
+</body>
+</html>
+
